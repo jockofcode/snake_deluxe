@@ -19,6 +19,24 @@ R_KEY = "r".ord
 M_KEY = "m".ord
 T_KEY = "t".ord
 
+# obstacles is a list of encoded (y * COLS + x) positions rather than
+# [x, y] pairs: a Spinel compiler bug corrupts the first element of a
+# 2-element array literal pushed via `array.push([a, b])` from inside a
+# `while` loop once that push site executes more than once per call --
+# the second element is unaffected. Encoding as a single flat Integer
+# sidesteps it.
+def encode_pos(x, y)
+  y * COLS + x
+end
+
+def pos_x(pos)
+  pos % COLS
+end
+
+def pos_y(pos)
+  pos / COLS
+end
+
 def build_obstacles(layout_idx)
   cells = []
 
@@ -29,7 +47,7 @@ def build_obstacles(layout_idx)
     rows.each do |row|
       x = 5
       while x < COLS - 5
-        cells.push([x, row]) unless x >= gap_lo && x <= gap_hi
+        cells.push(encode_pos(x, row)) unless x >= gap_lo && x <= gap_hi
         x += 1
       end
     end
@@ -38,7 +56,7 @@ def build_obstacles(layout_idx)
     positions.each do |p|
       dy = -1
       while dy <= 1
-        cells.push([p[0], p[1] + dy])
+        cells.push(encode_pos(p[0], p[1] + dy))
         dy += 1
       end
     end
@@ -48,7 +66,7 @@ def build_obstacles(layout_idx)
 end
 
 def occupied?(cell, snake, obstacles)
-  snake.include?(cell) || obstacles.include?(cell)
+  snake.include?(cell) || obstacles.include?(encode_pos(cell[0], cell[1]))
 end
 
 def random_cell
@@ -109,7 +127,7 @@ def step_snake(state)
 
   new_head = [nx, ny]
   hit_self  = !hit_wall && snake.include?(new_head)
-  hit_block = !hit_wall && state[:obstacles].include?(new_head)
+  hit_block = !hit_wall && state[:obstacles].include?(encode_pos(nx, ny))
 
   if hit_wall || hit_self || hit_block
     state[:game_over] = true
@@ -139,7 +157,7 @@ def render(renderer, font, state)
   ob = SDL::Color::GRAY
   renderer.draw_color(ob[0], ob[1], ob[2], ob[3])
   state[:obstacles].each do |cell|
-    renderer.fill_rect(cell[0] * CELL, 30 + cell[1] * CELL, CELL - 1, CELL - 1)
+    renderer.fill_rect(pos_x(cell) * CELL, 30 + pos_y(cell) * CELL, CELL - 1, CELL - 1)
   end
 
   food = state[:food]
